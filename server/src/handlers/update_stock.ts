@@ -1,13 +1,32 @@
+import { db } from '../db';
+import { stocksTable } from '../db/schema';
 import { type UpdateStockInput, type Stock } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function updateStock(input: UpdateStockInput): Promise<Stock> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is updating the quantity of an existing stock holding.
-    return Promise.resolve({
-        id: input.id,
-        symbol: 'PLACEHOLDER', // Will be fetched from database
-        quantity: input.quantity,
-        created_at: new Date(), // Will be fetched from database
+export const updateStock = async (input: UpdateStockInput): Promise<Stock> => {
+  try {
+    // Update the stock record with new quantity and current timestamp
+    const result = await db.update(stocksTable)
+      .set({
+        quantity: input.quantity.toString(), // Convert number to string for numeric column
         updated_at: new Date()
-    } as Stock);
-}
+      })
+      .where(eq(stocksTable.id, input.id))
+      .returning()
+      .execute();
+
+    if (result.length === 0) {
+      throw new Error(`Stock with id ${input.id} not found`);
+    }
+
+    // Convert numeric fields back to numbers before returning
+    const stock = result[0];
+    return {
+      ...stock,
+      quantity: parseFloat(stock.quantity) // Convert string back to number
+    };
+  } catch (error) {
+    console.error('Stock update failed:', error);
+    throw error;
+  }
+};
